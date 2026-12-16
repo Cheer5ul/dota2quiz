@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>Dota 2 Квиз</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+
+    <!-- Home -->
+    <section id="home" class="screen active">
+      <div class="brand"><span class="mark"></span>DOTA 2 <b>КВИЗ</b></div>
+      <div class="hero-card">
+        <div class="patch" id="patch">патч …</div>
+        <h1>Насколько хорошо ты знаешь Доту?</h1>
+        <ul class="features">
+          <li><span>🗺</span>Ситуации на карте: куда идти и что делать</li>
+          <li><span>🛡</span>Предметы, сборки и контрпики</li>
+          <li><span>💥</span>Механики, цифры и «убьёт ли ульта»</li>
+        </ul>
+        <p class="muted">10 вопросов от лёгких к очень сложным. Подсказка даёт половину очков.</p>
+        <button class="primary" id="startBtn">Начать</button>
+      </div>
+      <div id="historyBox" class="history hidden">
+        <h2>Твои игры</h2>
+        <ol id="historyList"></ol>
+      </div>
+    </section>
+
+    <!-- Game -->
+    <section id="game" class="screen">
+      <header class="top">
+        <div class="counter" id="counter">1 / 10</div>
+        <div class="chip" id="chip">ЛЁГКИЙ</div>
+      </header>
+      <div class="progress" id="progress"></div>
+      <div class="category" id="category"></div>
+      <div class="visual" id="visual"></div>
+      <h2 class="question" id="question"></h2>
+      <div class="options" id="options"></div>
+      <div class="number hidden" id="numberBox">
+        <input id="numberInput" inputmode="numeric" pattern="[0-9]*" placeholder="Твой ответ числом" autocomplete="off">
+        <button class="primary" id="numberSend">Ответить</button>
+      </div>
+      <button class="ghost hidden" id="hintBtn">💡 Подсказка (½ очков)</button>
+      <div class="hintText hidden" id="hintText"></div>
+      <div class="feedback hidden" id="feedback">
+        <div class="verdict" id="verdict"></div>
+        <div class="why" id="why"></div>
+        <button class="primary" id="nextBtn">Дальше</button>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="result" class="screen">
+      <div class="brand"><span class="mark"></span>ИТОГ</div>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 200 200" class="ring">
+          <circle cx="100" cy="100" r="84" class="track"/>
+          <circle cx="100" cy="100" r="84" class="bar" id="ringBar"/>
+        </svg>
+        <div class="ring-text"><b id="percent">0%</b><span>от максимума</span></div>
+      </div>
+      <div class="level-label">ТВОЙ УРОВЕНЬ</div>
+      <div class="level" id="level">—</div>
+      <div class="stats">
+        <div><b id="statCorrect">0/10</b><span>верных</span></div>
+        <div><b id="statScore">0</b><span>очков</span></div>
+      </div>
+      <div class="progress big" id="resultProgress"></div>
+      <p class="muted center" id="sentNote"></p>
+      <button class="primary" id="againBtn">Сыграть ещё</button>
+      <button class="ghost" id="homeBtn">На главную</button>
+    </section>
+
+    <div class="loading hidden" id="loading"><div class="spinner"></div></div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+[
+  {
+    "verified": false,
+    "source": "Описание BKB в OpenDota API: 'Applies a basic dispel'. Проверь в игре/на вики, что сайленс снимается basic dispel.",
+    "question": {
+      "text": "Снимает ли активация BKB уже наложенный на тебя сайленс от обычной способности?",
+      "type": "TrueFalse", "difficulty": "Medium", "category": "Механики", "patch": "7.42",
+      "options": [ { "text": "Да", "isCorrect": true }, { "text": "Нет", "isCorrect": false } ],
+      "hint": "BKB при активации делает базовое развеивание."
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude: Lotus Orb отражает направленные способности. Проверь на вики (Lotus Orb, Culling Blade).",
+    "question": {
+      "text": "Если Axe кастует Culling Blade в цель под Lotus Orb, отразится ли Culling Blade в Axe?",
+      "type": "TrueFalse", "difficulty": "Hard", "category": "Механики", "patch": "7.42",
+      "options": [ { "text": "Да", "isCorrect": true }, { "text": "Нет", "isCorrect": false } ]
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude: Linken's Sphere блокирует направленные способности. Проверь на вики.",
+    "question": {
+      "text": "Заблокирует ли Linken's Sphere Culling Blade?",
+      "type": "TrueFalse", "difficulty": "Medium", "category": "Механики", "patch": "7.42",
+      "options": [ { "text": "Да", "isCorrect": true }, { "text": "Нет", "isCorrect": false } ]
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude: чистый урон игнорирует броню и магическое сопротивление. Проверь на вики (Damage types).",
+    "question": {
+      "text": "Уменьшается ли чистый (Pure) урон магическим сопротивлением?",
+      "type": "TrueFalse", "difficulty": "Easy", "category": "Механики", "patch": "7.42",
+      "options": [ { "text": "Да", "isCorrect": false }, { "text": "Нет", "isCorrect": true } ]
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude, НЕ уверен для 7.42. Проверь на вики (Skull Basher, Bash).",
+    "question": {
+      "text": "Сработает ли баш от Skull Basher по врагу под BKB?",
+      "type": "TrueFalse", "difficulty": "Hard", "category": "Механики", "patch": "7.42",
+      "options": [ { "text": "Да", "isCorrect": true }, { "text": "Нет", "isCorrect": false } ]
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude, НЕ уверен: награда растёт по ходу игры. Проверь на вики (Lane creeps) и поправь варианты.",
+    "question": {
+      "text": "Сколько примерно золота даёт добивание мили-крипа в начале игры?",
+      "type": "Choice", "difficulty": "Medium", "category": "Золото", "patch": "7.42",
+      "options": [
+        { "text": "≈ 37", "isCorrect": true },
+        { "text": "≈ 20", "isCorrect": false },
+        { "text": "≈ 60", "isCorrect": false },
+        { "text": "≈ 100", "isCorrect": false }
+      ]
+    }
+  },
+  {
+    "verified": false,
+    "source": "По памяти Claude: Aegis исчезает через 5 минут. Проверь на вики (Aegis of the Immortal).",
+    "question": {
+      "text": "Через сколько минут исчезает неиспользованный Aegis?",
+      "type": "Choice", "difficulty": "Easy", "category": "Рошан", "patch": "7.42",
+      "options": [
+        { "text": "3", "isCorrect": false },
+        { "text": "5", "isCorrect": true },
+        { "text": "8", "isCorrect": false },
+        { "text": "Никогда", "isCorrect": false }
+      ]
+    }
+  }
+]

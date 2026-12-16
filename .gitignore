@@ -1,0 +1,14 @@
+# Build output
+bin/
+obj/
+
+# Runtime data: API cache, generated previews, player logs (contain Telegram ids and names)
+cache/
+preview/
+logs/
+
+# Local secrets and editor files
+.env
+*.user
+.vs/
+.idea/
