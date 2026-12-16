@@ -1,92 +1,105 @@
-# Dota 2 Quiz Bot
+# 🎮 Dota 2 Quiz Bot
 
-Телеграм-бот и Mini App: тест «Узнай свой уровень» по Dota 2. 10 вопросов (3 лёгких, 4 средних, 3 сложных), в конце уровень от 🐣 Нубика до 🧠 Гения.
+Telegram-бот и Mini App: проверь, насколько хорошо ты знаешь Доту. **10 вопросов** от лёгких к очень сложным, в конце твой уровень: от 🐣 Нубика до 🧠 Гения.
 
-## Запуск в чате
+Вопросы собираются из данных **актуального патча** (сейчас 7.42) через [OpenDota API](https://docs.opendota.com), а ситуации на карте бот рисует сам.
 
-1. В Telegram напиши [@BotFather](https://t.me/BotFather) → `/newbot` → получишь токен.
-2. Запусти:
+<p align="center">
+  <img src="docs/screenshots/main.png" width="560" alt="Бот в Telegram">
+</p>
 
-```powershell
-$env:TELEGRAM_BOT_TOKEN = "сюда_токен"; dotnet run
-```
+## Как выглядит
 
-3. Открой своего бота, нажми `/start`.
+Играть можно в **Mini App** (приложение внутри Telegram) или **прямо в чате**.
 
-## Запуск Mini App (приложение внутри Telegram)
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/q2.jpg" width="230"><br><sub>Mini App на телефоне: чья сборка?</sub></td>
+    <td align="center"><img src="docs/screenshots/q3.png" width="300"><br><sub>Ситуация на карте</sub></td>
+    <td align="center"><img src="docs/screenshots/q1.png" width="260"><br><sub>Игра в чате</sub></td>
+  </tr>
+</table>
 
-Telegram открывает Mini App только по **HTTPS**. Бот поднимает веб-сервер на `http://localhost:5080`, а HTTPS-адрес даёт туннель Cloudflare (бесплатно, без регистрации). Пока туннель работает, страница доступна из интернета по случайному адресу.
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/r3.png" width="300"><br><sub>Итог в Mini App</sub></td>
+    <td align="center"><img src="docs/screenshots/r1.png" width="260"><br><sub>Итог в чате</sub></td>
+    <td align="center"><img src="docs/screenshots/r2.jpg" width="300"><br><sub>Карточка результата</sub></td>
+  </tr>
+</table>
 
-1. Один раз установи туннель:
+## Какие вопросы
 
-```powershell
-winget install --id Cloudflare.cloudflared
-```
-
-2. В первом окне PowerShell запусти туннель и скопируй адрес вида `https://xxxx.trycloudflare.com`:
-
-```powershell
-cloudflared tunnel --url http://localhost:5080
-```
-
-3. Во втором окне запусти бота с этим адресом:
-
-```powershell
-$env:TELEGRAM_BOT_TOKEN = "сюда_токен"; $env:MINIAPP_URL = "https://xxxx.trycloudflare.com"; dotnet run
-```
-
-4. В боте `/start` → «🎮 Открыть игру» (или кнопка «Играть» слева от поля ввода). После игры карточка с результатом приходит в чат.
-
-Адрес туннеля меняется при каждом запуске `cloudflared`, поэтому бота тоже перезапускай с новым `MINIAPP_URL`. Для постоянной работы нужен хостинг с HTTPS.
-
-Без токена (`dotnet run` без `TELEGRAM_BOT_TOKEN`) запускается только веб-приложение: его можно открыть в браузере на `http://localhost:5080`.
-
-## Проверка без Telegram
-
-```powershell
-dotnet run -- --dry
-```
-
-Генерирует 300 тестов, проверяет каждый вопрос, проверяет подпись initData и сохраняет примеры карточек в `preview/`.
-
-## Логи
-
-`logs/answers-ДАТА.jsonl` — каждый ответ (кто, вопрос, ответ, верно ли, брал ли подсказку), `logs/results-ДАТА.jsonl` — итоги игр. По ним видно, какие вопросы слишком лёгкие (все отвечают верно) или кривые (все ошибаются).
-
-## Откуда данные
-
-Вопросы не написаны руками, а генерируются из [OpenDota API](https://docs.opendota.com) (`/constants/heroes`, `items`, `abilities`, `hero_abilities`, `patch`). Эти данные сообщество обновляет после каждого патча ([odota/dotaconstants](https://github.com/odota/dotaconstants)). Бот перекачивает их раз в 6 часов, копия лежит в `cache/` на случай, если API недоступен.
-
-| Сложность | Шаблоны из данных |
+| | Примеры |
 |---|---|
-| Лёгкие | предмет по картинке, основной атрибут героя, что дороже |
-| Средние | цена предмета (ввод числа), чья способность, лишний компонент, чья сборка (популярные предметы героя) |
-| Сложные | пробивает ли BKB, тип урона, развеивается ли эффект, герой по описанию способности, «убьёт ли нюк», дальность атаки |
+| 🟢 Лёгкие | предмет по картинке, атрибут героя, что дороже |
+| 🟡 Средние | цена предмета, чья способность, чья сборка, пробивает ли BKB |
+| 🔴 Сложные | «убьёт ли комбо» без подсказки урона, кулдауны и мана по уровням, герой по описанию |
+| 🗺 Ситуации | 100+ ручных вопросов: карта со стрелками, контрпики, тактика |
 
-## Ситуации (ручные вопросы)
+Очки: 100 / 200 / 300 за лёгкий / средний / сложный. Подсказка даёт половину.
 
-`data/situations.json` — 100 ситуаций: 40 на нарисованной карте со стрелками, 20 про предметы и контрпики, 40 про тактику, механики и драфт. Примерно 40% теста — ситуации.
+## Запуск
 
-Ситуация на карте описывается точками: имя (`dire_top_t1`, `rad_jungle`, `river_top`, полный список в `Render/MapScene.cs`) или координаты `"x,y"` от 0 до 100 (Radiant внизу слева). Бот сам рисует карту, героев и стрелки. Герои и предметы указываются ключами (`phantom_assassin`, `black_king_bar`); если после патча ключ пропал, ситуация пропускается и это видно в `--dry`.
+Нужен [.NET 10](https://dotnet.microsoft.com/download) и токен бота от [@BotFather](https://t.me/BotFather).
 
-## Внешний вид
+**1. Один раз сохрани токен** (не коммить его в репозиторий):
 
-Каждый вопрос — карточка 1280×720 (`Render/CardRenderer.cs`, SkiaSharp): прогресс с зелёными/красными ответами, сложность, картинки в рамке. Иконки предметов у Valve всего 88×64, поэтому они аккуратно масштабируются на карточке, а не растягиваются Telegram. `dotnet run -- --dry` сохраняет примеры карточек в `preview/`.
+```powershell
+[Environment]::SetEnvironmentVariable('TELEGRAM_BOT_TOKEN', 'сюда_токен', 'User')
+```
 
-## Очки
+**2. Запусти:**
 
-Лёгкий 100, средний 200, сложный 300. С подсказкой — половина. Уровень = процент от максимума: <20% Нубик, <40% Новичок, <60% Средний, <80% Про, иначе Гений.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\start.ps1
+```
 
-## Ручные вопросы
+Скрипт откроет HTTPS-туннель (Telegram пускает Mini App только по HTTPS) и запустит бота. Порядок: [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) с постоянным адресом, если установлен, иначе Cloudflare quick tunnel, иначе localhost.run.
 
-`data/manual-questions.json` — то, чего нет в данных (золото, взаимодействия предметов). В игру попадают только записи с `"verified": true`. Сейчас все `false`: ответы в них написаны по памяти, их надо проверить по вики и поле `source`.
+**3.** Открой бота в Telegram и нажми **Старт** или **Играть**.
 
-## Устройство
+Другие режимы:
 
-- `Data/DotaData.cs` — загрузка и кэш данных OpenDota.
-- `Quiz/Question.cs` — модель вопроса.
-- `Quiz/QuestionGenerator.cs` — шаблоны вопросов.
-- `Quiz/QuizSession.cs` — состояние игры и подсчёт очков.
-- `Bot/QuizBot.cs` — Telegram: одно сообщение-вопрос, после ответа удаляется, в чате остаётся только карточка результата.
+```powershell
+dotnet run              # только бот в чате, без Mini App (если не задан MINIAPP_URL)
+dotnet run -- --dry     # самопроверка: 300 тестов, превью карточек в preview/
+```
 
-Состояние игр хранится в памяти: при перезапуске бота незаконченные тесты теряются. PostgreSQL — в следующих версиях.
+Без токена запускается только веб-приложение на http://localhost:5080, его можно открыть в браузере.
+
+## Как устроено
+
+```
+Data/      загрузка данных OpenDota, кэш в cache/
+Quiz/      генератор вопросов, ситуации, очки и уровни
+Render/    картинки вопросов и карты (SkiaSharp)
+Bot/       Telegram-бот и логи ответов
+Web/       API для Mini App, проверка подписи Telegram
+wwwroot/   Mini App: HTML + CSS + JS без сборки
+data/      situations.json — ручные вопросы
+```
+
+- Данные патча обновляются раз в 6 часов: вышел патч, и вопросы сами обновились.
+- Ответы и итоги пишутся в `logs/*.jsonl`. По ним видно, какие вопросы слишком лёгкие. Папка в `.gitignore`: там Telegram-id игроков.
+- Состояние игр хранится в памяти, базы данных пока нет.
+
+## Добавить свою ситуацию
+
+Открой `data/situations.json` и допиши запись. Точки на карте задаются именами (`dire_top_t1`, `rad_jungle`, полный список в `Render/MapScene.cs`) или координатами `"x,y"` от 0 до 100. Карту и стрелки бот нарисует сам. Проверка: `dotnet run -- --dry`.
+
+---
+
+<sub>
+
+**Авторские права и сторонние материалы**
+
+© Автор проекта. Все права защищены. Код и вопросы (`data/situations.json`) нельзя копировать, изменять и распространять без разрешения автора.
+
+Dota 2, названия героев, предметов и способностей, их изображения и иконки — товарные знаки и собственность [Valve Corporation](https://www.valvesoftware.com). Проект фанатский, некоммерческий, не связан с Valve и ею не одобрен.
+
+Данные об игре: [OpenDota API](https://www.opendota.com) и [odota/dotaconstants](https://github.com/odota/dotaconstants). Изображения загружаются с CDN Steam.
+
+Библиотеки: [Telegram.Bot](https://github.com/TelegramBots/Telegram.Bot) (MIT), [SkiaSharp](https://github.com/mono/SkiaSharp) (MIT), [.NET / ASP.NET Core](https://github.com/dotnet/aspnetcore) (MIT), [Telegram Web Apps SDK](https://core.telegram.org/bots/webapps).
+
+</sub>
