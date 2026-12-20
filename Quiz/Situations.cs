@@ -5,7 +5,7 @@ using DotaQuizBot.Render;
 
 namespace DotaQuizBot.Quiz;
 
-// Hand-written game situations (data/situations.json): a scene on the map with arrows,
+// Hand-written game situations (Data/situations.json): a scene on the map with arrows,
 // or a lineup/items with a decision. Heroes and items are referenced by key and checked against live data,
 // so an item removed in a new patch is reported instead of showing a broken question.
 public static class Situations

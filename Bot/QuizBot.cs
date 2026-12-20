@@ -19,6 +19,10 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
     const int LongOption = 26; // longer options go into the caption, buttons show only letters
 
     readonly ConcurrentDictionary<long, QuizSession> _sessions = new();
+    // The question each chat answered last, with the player's answer: what "🚩" reports.
+    readonly ConcurrentDictionary<long, (Question Question, string Given)> _lastAnswered = new();
+
+    public TelegramBotClient Client => bot;
 
     // Replaced by Program when fresh patch data arrives.
     public QuestionGenerator Generator { get; set; } = generator;
@@ -26,7 +30,16 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
     // Public HTTPS address of the Mini App; null = chat mode only.
     public string? MiniAppUrl { get; init; }
 
-    public void Start()
+    // Chat that receives "🚩" reports (ADMIN_CHAT_ID); null = reports go only to logs/.
+    public long? AdminChatId { get; init; }
+
+    public async Task NotifyAdmin(string html)
+    {
+        if (AdminChatId is { } id) await bot.SendMessage(id, html, parseMode: ParseMode.Html);
+    }
+
+    // Polling: the library asks Telegram for updates itself (local run). Subscribing to these events starts it.
+    public void StartPolling()
     {
         bot.OnMessage += OnMessage;
         bot.OnUpdate += OnUpdate;
@@ -37,10 +50,20 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
         };
     }
 
+    // Webhook: Telegram POSTs each update to our server (hosting), Program passes it here.
+    public Task HandleUpdate(Update update) =>
+        update.Message is { } msg ? OnMessage(msg, UpdateType.Message) : OnUpdate(update);
+
     async Task OnMessage(Message msg, UpdateType type)
     {
         if (msg.Text is not { } text) return;
         var chatId = msg.Chat.Id;
+
+        if (text.StartsWith("/id"))
+        {
+            await bot.SendMessage(chatId, $"Твой chat id: <code>{chatId}</code>", parseMode: ParseMode.Html);
+            return;
+        }
 
         if (text.StartsWith("/start"))
         {
@@ -74,6 +97,7 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
             }
             var ok = s.CheckNumber(value);
             AnswerLog.Answer("chat", chatId, msg.From?.FirstName, s.Current, value.ToString(), ok, s.HintUsed);
+            _lastAnswered[chatId] = (s.Current, value.ToString());
             s.Answer(ok);
             await Advance(chatId, s);
         }
@@ -91,6 +115,25 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
             return;
         }
 
+        if (data == "report")
+        {
+            if (!_lastAnswered.TryRemove(chatId, out var last))
+            {
+                await bot.AnswerCallbackQuery(q.Id, "Уже отправлено, спасибо!");
+                return;
+            }
+            if (!Reports.Accept(q.From.Id))
+            {
+                _lastAnswered.TryAdd(chatId, last);
+                await bot.AnswerCallbackQuery(q.Id, "Слишком часто, попробуй через пару секунд");
+                return;
+            }
+            await bot.AnswerCallbackQuery(q.Id, "🚩 Спасибо! Вопрос отправлен на проверку.", showAlert: true);
+            await Reports.Save(new Reports.Report("chat", q.From.Id, q.From.FirstName, last.Question.Id, last.Question.Text,
+                last.Question.CorrectText, last.Given, last.Question.Explanation, null), this);
+            return;
+        }
+
         if (!_sessions.TryGetValue(chatId, out var s) || s.IsFinished || s.MessageId != m.MessageId)
         {
             await bot.AnswerCallbackQuery(q.Id, "Этот вопрос уже неактуален");
@@ -104,7 +147,7 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
                 await bot.AnswerCallbackQuery(q.Id, "💡 " + hint, showAlert: true);
             else
                 await bot.AnswerCallbackQuery(q.Id);
-            await bot.EditMessageReplyMarkup(chatId, m.MessageId, Keyboard(s.Current, hintUsed: true));
+            await bot.EditMessageReplyMarkup(chatId, m.MessageId, Keyboard(s, hintUsed: true));
             return;
         }
 
@@ -112,8 +155,9 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
         {
             var correct = s.CheckOption(option);
             await bot.AnswerCallbackQuery(q.Id, correct ? "✅ Верно!" : "❌ Мимо");
-            AnswerLog.Answer("chat", chatId, q.From.FirstName, s.Current,
-                option < s.Current.Options.Count ? s.Current.Options[option].Text : option.ToString(), correct, s.HintUsed);
+            var given = option < s.Current.Options.Count ? s.Current.Options[option].Text : option.ToString();
+            AnswerLog.Answer("chat", chatId, q.From.FirstName, s.Current, given, correct, s.HintUsed);
+            _lastAnswered[chatId] = (s.Current, given);
             s.Answer(correct);
             await Advance(chatId, s);
         }
@@ -148,7 +192,10 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
                       $"{Scoring.LevelEmoji(level)} Твой уровень: <b>{level}</b>\n" +
                       $"✔️ Верно: <b>{s.CorrectCount}</b> из {s.Questions.Count}\n" +
                       $"⭐ Очки: <b>{s.Score}</b> из {s.MaxScore}");
-        await SendCard(chatId, card, caption, StartButton("🔁 Сыграть ещё"));
+        await SendCard(chatId, card, caption, new InlineKeyboardMarkup([
+            [InlineKeyboardButton.WithCallbackData("🔁 Сыграть ещё", "start")],
+            [ReportButton],
+        ]));
     }
 
     // Mini App finished: put the result card into the player's chat, like in chat mode.
@@ -170,7 +217,7 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
     {
         var q = s.Current;
         var card = await CardRenderer.QuestionCard(q, s.Index, s.Questions.Count, s.History);
-        var sent = await SendCard(chatId, card, Caption(s, QuestionText(s)), Keyboard(q, hintUsed: false));
+        var sent = await SendCard(chatId, card, Caption(s, QuestionText(s)), Keyboard(s, hintUsed: false));
         s.MessageId = sent.MessageId;
     }
 
@@ -216,8 +263,12 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
 
     static bool LettersOnly(Question q) => q.Type != QuestionType.Number && q.Options.Any(o => o.Text.Length > LongOption);
 
-    static InlineKeyboardMarkup Keyboard(Question q, bool hintUsed)
+    // Reports the question answered just before: its answer and explanation are on the card above.
+    static readonly InlineKeyboardButton ReportButton = InlineKeyboardButton.WithCallbackData("🚩 Ошибка в прошлом вопросе", "report");
+
+    static InlineKeyboardMarkup Keyboard(QuizSession s, bool hintUsed)
     {
+        var q = s.Current;
         var rows = new List<InlineKeyboardButton[]>();
         var letters = LettersOnly(q);
         // A Number question shows its options only as the hint.
@@ -230,6 +281,7 @@ public class QuizBot(TelegramBotClient bot, QuestionGenerator generator)
         if (q.HasHint && !hintUsed)
             rows.Add([InlineKeyboardButton.WithCallbackData(
                 q.Type == QuestionType.Number ? "🤔 Не знаю — покажи варианты (½ очков)" : "💡 Подсказка (½ очков)", "hint")]);
+        if (s.LastQuestion is not null) rows.Add([ReportButton]);
         return new InlineKeyboardMarkup(rows);
     }
 

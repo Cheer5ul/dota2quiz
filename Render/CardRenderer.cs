@@ -21,9 +21,12 @@ public static class CardRenderer
     static readonly SKTypeface Bold = Face(SKFontStyleWeight.Bold);
     static readonly SKSamplingOptions Smooth = new(SKCubicResampler.Mitchell);
 
+    // Segoe UI on Windows, DejaVu Sans on the Linux server (Dockerfile installs it; both have Cyrillic).
+    // FromFamilyName returns some fallback font instead of null, so check which family we really got.
     static SKTypeface Face(SKFontStyleWeight weight) =>
-        SKTypeface.FromFamilyName("Segoe UI", weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
-        ?? SKTypeface.FromFamilyName("DejaVu Sans", weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)
+        new[] { "Segoe UI", "DejaVu Sans" }
+            .Select(f => (Family: f, Face: SKTypeface.FromFamilyName(f, weight, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright)))
+            .FirstOrDefault(x => x.Face?.FamilyName == x.Family).Face
         ?? SKTypeface.Default;
 
     public static string DifficultyName(Difficulty d) => d switch

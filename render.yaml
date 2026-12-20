@@ -1,0 +1,13 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repository.
+services:
+  - type: web
+    name: dota-quiz-bot
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /api/info
+    envVars:
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false   # asked once when the Blueprint is created, never stored in git
+      - key: ADMIN_CHAT_ID
+        sync: false

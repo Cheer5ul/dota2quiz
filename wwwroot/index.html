@@ -51,6 +51,12 @@
         <div class="verdict" id="verdict"></div>
         <div class="why" id="why"></div>
         <button class="primary" id="nextBtn">Дальше</button>
+        <button class="report" id="reportBtn">🚩 Ошибка в вопросе</button>
+        <div class="reportBox hidden" id="reportBox">
+          <textarea id="reportText" maxlength="500" rows="3" placeholder="Что не так? Например: правильный ответ другой, устарело после патча (необязательно)"></textarea>
+          <button class="ghost" id="reportSend">Отправить</button>
+        </div>
+        <div class="reportDone hidden" id="reportDone">🚩 Спасибо! Вопрос отправлен на проверку.</div>
       </div>
     </section>
 

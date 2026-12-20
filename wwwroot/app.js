@@ -19,7 +19,7 @@ const DIFF = { Easy: 'ЛЁГКИЙ', Medium: 'СРЕДНИЙ', Hard: 'СЛОЖН
 const LEVELS = [[20, 'Нубик', '🐣'], [40, 'Новичок', '🙂'], [60, 'Средний', '⚔️'], [80, 'Про', '🔥'], [101, 'Гений', '🧠']];
 const LONG_OPTION = 26;
 
-let quiz = null, i = 0, score = 0, history = [], hintUsed = false, answered = false;
+let quiz = null, i = 0, score = 0, history = [], hintUsed = false, answered = false, lastGiven = '';
 
 function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -199,6 +199,11 @@ function finishAnswer(q, correct, given) {
   verdict.textContent = correct ? `✅ Верно! +${points}` : `❌ Неверно. Правильно: ${correctText}`;
   $('why').textContent = q.explanation || '';
   $('nextBtn').textContent = i + 1 < quiz.questions.length ? 'Дальше' : 'Результат';
+  $('reportBtn').classList.remove('hidden');
+  $('reportBox').classList.add('hidden');
+  $('reportDone').classList.add('hidden');
+  $('reportText').value = '';
+  lastGiven = String(given);
   $('feedback').classList.remove('hidden');
   $('feedback').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
@@ -212,6 +217,24 @@ function next() {
   i++;
   if (i < quiz.questions.length) renderQuestion();
   else finish();
+}
+
+// "🚩 Ошибка в вопросе": goes to the admin chat and logs/reports-*.jsonl.
+function openReport() {
+  $('reportBtn').classList.add('hidden');
+  $('reportBox').classList.remove('hidden');
+  $('reportText').focus();
+}
+
+async function sendReport() {
+  const q = quiz.questions[i];
+  const correctAnswer = q.type === 'Number' ? String(q.correctNumber) : q.options[q.correct];
+  $('reportSend').disabled = true;
+  await post('/api/report', { initData, id: q.id, text: q.text, correctAnswer, given: lastGiven, comment: $('reportText').value.trim() });
+  $('reportSend').disabled = false;
+  $('reportBox').classList.add('hidden');
+  $('reportDone').classList.remove('hidden');
+  haptic('success');
 }
 
 // ---------- result ----------
@@ -257,6 +280,8 @@ $('startBtn').onclick = startQuiz;
 $('againBtn').onclick = startQuiz;
 $('homeBtn').onclick = () => { renderHistory(); show('home'); };
 $('nextBtn').onclick = next;
+$('reportBtn').onclick = openReport;
+$('reportSend').onclick = sendReport;
 $('hintBtn').onclick = useHint;
 $('numberSend').onclick = answerNumber;
 $('numberInput').addEventListener('keydown', e => { if (e.key === 'Enter') answerNumber(); });

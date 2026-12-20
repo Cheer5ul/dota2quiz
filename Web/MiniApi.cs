@@ -53,6 +53,17 @@ public static class MiniApi
             return Results.Ok();
         });
 
+        app.MapPost("/api/report", async (ReportDto r) =>
+        {
+            if (string.IsNullOrWhiteSpace(r.Id) || string.IsNullOrWhiteSpace(r.Text)) return Results.BadRequest();
+            var user = InitData.Validate(r.InitData, botToken, TimeSpan.FromDays(1));
+            if (!Reports.Accept(user?.Id ?? 0)) return Results.StatusCode(429);
+            // Only a verified Telegram user may ping the admin; reports from a plain browser just go to the log.
+            await Reports.Save(new Reports.Report("miniapp", user?.Id ?? 0, user?.FirstName, Cut(r.Id, 120)!, Cut(r.Text, 600)!,
+                Cut(r.CorrectAnswer ?? "", 200)!, Cut(r.Given, 200), null, Cut(r.Comment, 500)), user is null ? null : bot());
+            return Results.Ok(new { ok = true });
+        });
+
         app.MapPost("/api/result", async (ResultDto r) =>
         {
             if (r.Total is < 1 or > 50 || r.Max < 0 || r.Score < 0 || r.Score > r.Max || r.Correct > r.Total) return Results.BadRequest();
@@ -99,6 +110,10 @@ public static class MiniApi
 
     public record AnswerDto(string? InitData, string Id, string Text, string Difficulty, string Category,
         string Given, string CorrectAnswer, bool Correct, bool Hint);
+
+    static string? Cut(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
+
+    public record ReportDto(string? InitData, string Id, string Text, string CorrectAnswer, string? Given, string? Comment);
 
     public record ResultDto(string? InitData, int Score, int Max, int Correct, int Total, List<bool> History);
 }

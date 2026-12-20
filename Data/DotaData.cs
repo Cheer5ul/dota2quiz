@@ -140,7 +140,7 @@ public class DotaData
             {
                 var name = $"builds/{hero.Id}";
                 var cached = Path.Combine(CacheDir, name + ".json");
-                var fresh = File.Exists(cached) && File.GetLastWriteTimeUtc(cached) > DateTime.UtcNow.AddDays(-7);
+                var fresh = File.Exists(cached) && File.GetLastWriteTimeUtc(cached) > DateTime.UtcNow.AddDays(-30);
                 var pop = fresh
                     ? JsonSerializer.Deserialize<ItemPopularity>(await File.ReadAllTextAsync(cached, ct), Json)!
                     : await Fetch<ItemPopularity>(http, $"heroes/{hero.Id}/itemPopularity", name);

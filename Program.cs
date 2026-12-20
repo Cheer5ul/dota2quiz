@@ -7,9 +7,16 @@ using Telegram.Bot;
 
 Console.OutputEncoding = System.Text.Encoding.UTF8;
 var http = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-var dataDir = Path.Combine(AppContext.BaseDirectory, "data");
+var dataDir = Path.Combine(AppContext.BaseDirectory, "Data");
 var manualPath = Path.Combine(dataDir, "manual-questions.json");
 var situationsPath = Path.Combine(dataDir, "situations.json");
+
+// dotnet run -- --reports : print players' "🚩" reports grouped by question, then exit.
+if (args.Contains("--reports"))
+{
+    Reports.Print(Path.Combine(Directory.GetCurrentDirectory(), "logs"));
+    return 0;
+}
 
 var manual = ManualQuestions.Load(manualPath);
 var data = await DotaData.LoadAsync(http);
@@ -27,6 +34,14 @@ Console.WriteLine($"Патч {data.Patch}: героев {data.Heroes.Count}, п�
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
 
+// dotnet run -- --prefetch : download patch data and hero builds into cache/, then exit (Dockerfile bakes them into the image).
+if (args.Contains("--prefetch"))
+{
+    await data.LoadBuildsAsync(http, cts.Token);
+    Console.WriteLine($"Кэш готов: сборки {data.Builds.Count} героев");
+    return 0;
+}
+
 // dotnet run -- --dry : build quizzes and preview cards without Telegram.
 if (args.Contains("--dry"))
 {
@@ -37,7 +52,12 @@ if (args.Contains("--dry"))
 
 // Telegram bot (optional: without a token only the Mini App web server runs, handy for testing in a browser).
 var token = Environment.GetEnvironmentVariable("TELEGRAM_BOT_TOKEN");
-var miniAppUrl = Environment.GetEnvironmentVariable("MINIAPP_URL")?.TrimEnd('/');
+// Render sets RENDER_EXTERNAL_URL (https://<name>.onrender.com) by itself.
+var renderUrl = Environment.GetEnvironmentVariable("RENDER_EXTERNAL_URL");
+var miniAppUrl = (Environment.GetEnvironmentVariable("MINIAPP_URL") ?? renderUrl)?.TrimEnd('/');
+// Webhook on hosting: Telegram's request wakes a sleeping free server. Polling locally: no public address needed.
+var useWebhook = miniAppUrl is not null && (renderUrl is not null || Environment.GetEnvironmentVariable("WEBHOOK") == "1");
+var webhookSecret = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(24));
 if (miniAppUrl is not null && !miniAppUrl.StartsWith("https://"))
 {
     Console.WriteLine("MINIAPP_URL должен начинаться с https:// — Telegram открывает Mini App только по HTTPS.");
@@ -51,8 +71,22 @@ else
 {
     var bot = new TelegramBotClient(token, cancellationToken: cts.Token);
     var me = await bot.GetMe();
-    quizBot = new QuizBot(bot, state.Generator) { MiniAppUrl = miniAppUrl };
-    quizBot.Start();
+    quizBot = new QuizBot(bot, state.Generator)
+    {
+        MiniAppUrl = miniAppUrl,
+        AdminChatId = long.TryParse(Environment.GetEnvironmentVariable("ADMIN_CHAT_ID"), out var adminId) ? adminId : null,
+    };
+    if (!useWebhook)
+    {
+        // A webhook left by the hosting blocks polling: remove it (the hosting gets it back on its next start).
+        var hook = await bot.GetWebhookInfo();
+        if (!string.IsNullOrEmpty(hook.Url))
+        {
+            Console.WriteLine($"Снимаю webhook {hook.Url}: пока бот запущен здесь, хостинг не получает сообщения.");
+            await bot.DeleteWebhook();
+        }
+        quizBot.StartPolling();
+    }
     // What a new user sees in the empty chat before pressing Start, and the "/" command menu.
     await bot.SetMyDescription(
         "🎮 Квиз по Dota 2: узнай свой уровень — от 🐣 Нубика до 🧠 Гения.\n\n" +
@@ -66,12 +100,18 @@ else
             Text = "Играть",
             WebApp = new Telegram.Bot.Types.WebAppInfo { Url = miniAppUrl },
         });
+    Console.WriteLine(quizBot.AdminChatId is null
+        ? "ADMIN_CHAT_ID не задан: жалобы на вопросы пишутся только в logs/reports-*.jsonl (узнать свой id: /id в боте)."
+        : $"Жалобы на вопросы приходят в чат {quizBot.AdminChatId}.");
     Console.WriteLine($"@{me.Username} запущен." + (miniAppUrl is null ? " Mini App не подключён (нет MINIAPP_URL)." : $" Mini App: {miniAppUrl}"));
 }
 
 // Web server for the Mini App.
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("MINIAPP_LISTEN") ?? "http://localhost:5080");
+// Render tells the port through PORT and needs us on all interfaces.
+var port = Environment.GetEnvironmentVariable("PORT");
+builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("MINIAPP_LISTEN")
+    ?? (port is null ? "http://localhost:5080" : $"http://0.0.0.0:{port}"));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
 builder.Services.AddOutputCache();
 var app = builder.Build();
@@ -79,6 +119,21 @@ app.UseOutputCache();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 MiniApi.Map(app, () => state, () => quizBot, token);
+
+// Telegram webhook. The secret header proves the request comes from Telegram, not from someone who found the URL.
+app.MapPost("/api/telegram", async (HttpRequest req) =>
+{
+    if (quizBot is null || req.Headers["X-Telegram-Bot-Api-Secret-Token"] != webhookSecret) return Results.Unauthorized();
+    var update = await System.Text.Json.JsonSerializer.DeserializeAsync<Telegram.Bot.Types.Update>(req.Body, JsonBotAPI.Options);
+    if (update is null) return Results.BadRequest();
+    // Answer Telegram at once; drawing a card takes a moment and Telegram would retry a slow request.
+    _ = Task.Run(async () =>
+    {
+        try { await quizBot.HandleUpdate(update); }
+        catch (Exception ex) { Console.WriteLine($"Ошибка обработки сообщения: {ex.Message}"); }
+    });
+    return Results.Ok();
+});
 
 // Hero builds need one API call per hero, so they load in the background (first run ~3 minutes).
 _ = Task.Run(() => data.LoadBuildsAsync(http, cts.Token));
@@ -108,5 +163,11 @@ _ = Task.Run(async () =>
 });
 
 Console.WriteLine($"Веб-приложение: {app.Urls.FirstOrDefault() ?? "http://localhost:5080"}. Ctrl+C — остановить.");
-await app.RunAsync(cts.Token);
+await app.StartAsync(cts.Token);
+if (useWebhook && quizBot is not null)
+{
+    await quizBot.Client.SetWebhook($"{miniAppUrl}/api/telegram", secretToken: webhookSecret, cancellationToken: cts.Token);
+    Console.WriteLine($"Webhook: {miniAppUrl}/api/telegram");
+}
+await app.WaitForShutdownAsync(cts.Token);
 return 0;

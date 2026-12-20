@@ -108,6 +108,16 @@ button { font: inherit; border: 0; cursor: pointer; }
 .why { margin-top: 8px; color: #cfd6e4; font-size: 14px; line-height: 1.5; }
 .why:empty { display: none; }
 
+.report { display: block; margin: 12px auto 0; background: none; color: var(--muted); font-size: 13px; padding: 6px 10px; }
+.report:active { color: var(--red); }
+.reportBox { margin-top: 10px; }
+.reportBox textarea {
+  width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg1);
+  color: var(--text); font: inherit; font-size: 14px; resize: vertical; outline: none;
+}
+.reportBox textarea:focus { border-color: var(--red); }
+.reportDone { margin-top: 10px; text-align: center; color: var(--muted); font-size: 13px; }
+
 /* Result */
 .ring-wrap { position: relative; width: 210px; height: 210px; margin: 8px auto 6px; }
 .ring { width: 100%; height: 100%; transform: rotate(-90deg); }
