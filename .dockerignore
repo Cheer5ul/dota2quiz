@@ -1,0 +1,10 @@
+bin/
+obj/
+cache/
+logs/
+preview/
+docs/
+.git/
+.vs/
+*.user
+start.ps1
